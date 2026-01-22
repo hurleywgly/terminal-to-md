@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    
+    <!-- Primary Meta Tags -->
+    <title>Terminal → Markdown | Convert Terminal Output to Markdown</title>
+    <meta name="title" content="Terminal → Markdown | Convert Terminal Output to Markdown">
+    <meta name="description" content="A developer-focused web tool that converts terminal output into clean, formatted Markdown code blocks. Preserve ANSI colors, auto-detect syntax, and export to .md files.">
+    
+    <!-- Open Graph / Facebook -->
+    <meta property="og:type" content="website">
+    <meta property="og:url" content="https://tools.ryanwigley.com/terminal-to-md/">
+    <meta property="og:title" content="Terminal → Markdown | Convert Terminal Output to Markdown">
+    <meta property="og:description" content="A developer-focused web tool that converts terminal output into clean, formatted Markdown code blocks. Preserve ANSI colors, auto-detect syntax, and export to .md files.">
+    <meta property="og:image" content="https://tools.ryanwigley.com/terminal-to-md/og-image.png">
+    
+    <!-- Twitter -->
+    <meta property="twitter:card" content="summary_large_image">
+    <meta property="twitter:url" content="https://tools.ryanwigley.com/terminal-to-md/">
+    <meta property="twitter:title" content="Terminal → Markdown | Convert Terminal Output to Markdown">
+    <meta property="twitter:description" content="A developer-focused web tool that converts terminal output into clean, formatted Markdown code blocks. Preserve ANSI colors, auto-detect syntax, and export to .md files.">
+    <meta property="twitter:image" content="https://tools.ryanwigley.com/terminal-to-md/og-image.png">
+    
+    <!-- Favicon -->
+    <link rel="icon" type="image/png" href="og-image.png">
+    <style>
+        :root {
+            --bg-dark: #161b22;
+            --bg-pane: #0d1117;
+            --text-main: #c9d1d9;
+            --text-dim: #8b949e;
+            --accent: #238636;
+            --accent-hover: #2ea043;
+            --danger: #da3633;
+            --border: #30363d;
+            --font-mono: 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg-pane);
+            color: var(--text-main);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* --- Header --- */
+        header {
+            background-color: var(--bg-dark);
+            border-bottom: 1px solid var(--border);
+            height: 60px;
+            padding: 0 1.5rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        h1 { 
+            font-size: 1rem; 
+            font-weight: 600; 
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        h1::before {
+            content: ">_";
+            color: var(--accent);
+            font-family: var(--font-mono);
+            font-weight: bold;
+        }
+
+        /* Top Right Controls Group */
+        .header-controls {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            font-size: 0.85rem;
+            color: var(--text-dim);
+        }
+
+        .header-controls label {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            user-select: none;
+            transition: color 0.2s;
+        }
+        .header-controls label:hover { color: var(--text-main); }
+        input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+
+        .divider {
+            width: 1px;
+            height: 24px;
+            background: var(--border);
+        }
+
+        #charCount {
+            font-family: var(--font-mono);
+            min-width: 80px;
+            text-align: right;
+        }
+
+        .btn-clear {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--danger);
+            padding: 6px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            transition: all 0.2s;
+        }
+        .btn-clear:hover { background: rgba(218, 54, 51, 0.1); border-color: var(--danger); }
+
+        /* --- Main Layout --- */
+        main {
+            display: flex;
+            flex: 1;
+            /* Adjust for header + footer height */
+            height: calc(100vh - 90px); 
+        }
+
+        .pane {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            border-right: 1px solid var(--border);
+            position: relative;
+            min-width: 0;
+            background: var(--bg-pane);
+        }
+        .pane:last-child { border-right: none; }
+
+        .pane-label {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: 5;
+            padding: 8px 16px;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 0.5px;
+            color: var(--text-dim);
+            opacity: 0.7;
+            pointer-events: none;
+        }
+
+        textarea {
+            flex: 1;
+            background: transparent;
+            color: var(--text-main);
+            border: none;
+            padding: 36px 20px 20px 20px;
+            font-family: var(--font-mono);
+            font-size: 0.85rem;
+            line-height: 1.5;
+            resize: none;
+            outline: none;
+            white-space: pre;
+        }
+        textarea::placeholder { color: #30363d; }
+
+        /* --- Footer --- */
+        footer {
+            height: 30px;
+            background-color: var(--bg-dark);
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 0.75rem;
+            color: var(--text-dim);
+            flex-shrink: 0;
+        }
+
+        footer a {
+            color: var(--text-dim);
+            text-decoration: none;
+            opacity: 0.6;
+            transition: all 0.2s;
+            margin-left: 4px;
+        }
+
+        footer a:hover {
+            color: var(--accent);
+            opacity: 1;
+            text-decoration: underline;
+        }
+
+        /* --- Floating Action Buttons (FAB) --- */
+        .floating-actions {
+            position: absolute;
+            top: 20px;
+            right: 25px;
+            display: flex;
+            gap: 10px;
+            z-index: 20;
+        }
+
+        .fab {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: #21262d;
+            border: 1px solid var(--border);
+            color: var(--text-main);
+            padding: 8px 16px;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+            transition: transform 0.1s, background 0.2s;
+            backdrop-filter: blur(4px);
+        }
+
+        .fab:hover {
+            background: #30363d;
+            transform: translateY(-1px);
+            border-color: var(--text-dim);
+        }
+
+        .fab.primary {
+            background: var(--accent);
+            color: white;
+            border-color: rgba(255,255,255,0.1);
+        }
+        .fab.primary:hover { background: var(--accent-hover); }
+
+        .fab svg { width: 16px; height: 16px; fill: currentColor; }
+
+        /* --- Scrollbars --- */
+        ::-webkit-scrollbar { width: 12px; }
+        ::-webkit-scrollbar-track { background: var(--bg-pane); }
+        ::-webkit-scrollbar-thumb { background: #30363d; border: 3px solid var(--bg-pane); border-radius: 6px; }
+        ::-webkit-scrollbar-thumb:hover { background: #484f58; }
+
+        /* --- Animations --- */
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(0.95); }
+            100% { transform: scale(1); }
+        }
+        .clicked { animation: pulse 0.2s ease-in-out; }
+
+        @keyframes crtOff {
+            0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+            40% { opacity: 0.8; transform: scaleY(0.1); filter: brightness(2); }
+            100% { opacity: 0; transform: scale(0); }
+        }
+        .crt-clear { animation: crtOff 0.4s ease-out forwards; }
+
+        #toast {
+            position: fixed;
+            bottom: 50px; /* Moved up slightly to clear footer */
+            left: 50%;
+            transform: translateX(-50%) translateY(20px);
+            background: var(--accent);
+            color: white;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-size: 0.9rem;
+            font-weight: 600;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.5);
+            opacity: 0;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            pointer-events: none;
+            z-index: 100;
+        }
+        #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    </style>
+</head>
+<body>
+
+    <header>
+        <h1>Terminal → Markdown</h1>
+        
+        <div class="header-controls">
+            <label>
+                <input type="checkbox" id="rawMode"> Raw
+            </label>
+            <label>
+                <input type="checkbox" id="ansiMode"> Keep Colors
+            </label>
+            
+            <div class="divider"></div>
+            
+            <div id="charCount">0 chars</div>
+            
+            <div class="divider"></div>
+
+            <button class="btn-clear" onclick="clearText()" title="Clear all text">Clear</button>
+        </div>
+    </header>
+
+    <main>
+        <div class="pane">
+            <div class="pane-label">Input</div>
+            <textarea id="inputArea" placeholder="Paste terminal output here..." spellcheck="false"></textarea>
+        </div>
+
+        <div class="pane">
+            <div class="pane-label">Markdown Preview</div>
+            
+            <div class="floating-actions">
+                <button class="fab primary" onclick="copyToClipboard(this)">
+                    <svg viewBox="0 0 24 24"><path d="M19,21H8V7H19M19,5H8A2,2 0 0,0 6,7V21A2,2 0 0,0 8,23H19A2,2 0 0,0 21,21V7A2,2 0 0,0 19,5M16,1H4A2,2 0 0,0 2,3V17H4V3H16V1Z" /></svg>
+                    Copy Markdown
+                </button>
+                <button class="fab" onclick="downloadFile(this)">
+                    <svg viewBox="0 0 24 24"><path d="M5,20H19V18H5M19,9H15V3H9V9H5L12,16L19,9Z" /></svg>
+                    Download
+                </button>
+            </div>
+
+            <textarea id="outputArea" readonly spellcheck="false"></textarea>
+        </div>
+    </main>
+
+    <footer>
+        Built by <a href="https://x.com/rywigs" target="_blank">@rywigs</a>
+    </footer>
+
+    <div id="toast">Copied!</div>
+
+    <script>
+        const inputArea = document.getElementById('inputArea');
+        const outputArea = document.getElementById('outputArea');
+        const ansiMode = document.getElementById('ansiMode');
+        const rawMode = document.getElementById('rawMode');
+        const charCount = document.getElementById('charCount');
+        const toast = document.getElementById('toast');
+
+        const ansiRegex = /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g;
+
+        function applyControlChars(text) {
+            const result = [];
+            for (let i = 0; i < text.length; i++) {
+                text[i] === '\b' ? result.pop() : result.push(text[i]);
+            }
+            return result.join('');
+        }
+
+        function processText() {
+            let content = inputArea.value;
+
+            if (!content) {
+                outputArea.value = '';
+                charCount.textContent = '0 chars';
+                return;
+            }
+
+            if (!rawMode.checked) {
+                content = applyControlChars(content);
+            }
+
+            let finalBlock = "";
+            let language = "";
+
+            if (ansiMode.checked) {
+                language = "ansi";
+                content = content.trim();
+            } else if (rawMode.checked) {
+                language = "text";
+            } else {
+                content = content.replace(ansiRegex, '');
+                content = content.trim();
+                language = detectLanguage(content);
+            }
+
+            finalBlock = "```" + language + "\n" + content + "\n```";
+
+            outputArea.value = finalBlock;
+            charCount.textContent = `${finalBlock.length} chars`;
+        }
+
+        function detectLanguage(text) {
+            const t = text.trim();
+            if (t.startsWith('{') || t.startsWith('[')) return 'json';
+            if (t.includes('import ') && t.includes('from ')) return 'typescript';
+            if (t.includes('def ') && t.includes(':')) return 'python';
+            return ''; 
+        }
+
+        // --- Animations & Actions ---
+
+        function animateButton(btn) {
+            btn.classList.add('clicked');
+            setTimeout(() => btn.classList.remove('clicked'), 200);
+        }
+
+        function copyToClipboard(btn) {
+            animateButton(btn);
+            if (!outputArea.value) return;
+            
+            outputArea.select();
+            navigator.clipboard.writeText(outputArea.value).then(() => {
+                showToast("Copied to clipboard!");
+            });
+        }
+
+        function downloadFile(btn) {
+            animateButton(btn);
+            if (!outputArea.value) {
+                showToast("Nothing to download");
+                return;
+            }
+            
+            const blob = new Blob([outputArea.value], { type: 'text/markdown' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            
+            a.href = url;
+            a.download = 'terminal-output.md';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function clearText() {
+            if(!inputArea.value) return;
+
+            inputArea.classList.add('crt-clear');
+            outputArea.classList.add('crt-clear');
+
+            setTimeout(() => {
+                inputArea.value = '';
+                processText();
+                inputArea.focus();
+                
+                inputArea.classList.remove('crt-clear');
+                outputArea.classList.remove('crt-clear');
+            }, 350); 
+        }
+
+        function showToast(msg) {
+            toast.textContent = msg;
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 2000);
+        }
+
+        // --- Listeners ---
+        inputArea.addEventListener('input', processText);
+        
+        ansiMode.addEventListener('change', () => {
+            if (ansiMode.checked) rawMode.checked = false;
+            processText();
+        });
+        
+        rawMode.addEventListener('change', () => {
+            if (rawMode.checked) ansiMode.checked = false;
+            processText();
+        });
+
+    </script>
+</body>
+</html>
