@@ -1,0 +1,9 @@
+[build]
+  publish = "."
+  command = "echo 'No build step needed'"
+
+# Handle root and all paths - serve index.html for SPA behavior
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
